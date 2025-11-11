@@ -1,11 +1,21 @@
-import React from "react";
-import { View, Text, StyleSheet, TextInput } from "react-native";
+import React, { useState } from "react";
+import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, Platform } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Search } from "lucide-react-native";
+import { Tag } from "@/types/task";
 
 export default function HomeScreen() {
+  const [filterTag, setFilterTag] = useState("All");
+
+  const filterButtons: (Tag | "All")[] = [
+    "All",
+    "Meeting",
+    "Review",
+    "Marketing",
+  ];
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="dark" />
@@ -35,6 +45,29 @@ export default function HomeScreen() {
             placeholderTextColor="#FFFFFF"
           />
         </LinearGradient>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterContainer}
+        >
+          {filterButtons.map((filter) => (
+            <TouchableOpacity
+              key={filter}
+              style={[
+                styles.filterButton,
+                filterTag === filter && styles.filterButtonActive
+              ]}
+              onPress={() => setFilterTag(filter)}
+            >
+              <Text
+                style={[
+                  styles.filterText,
+                  filterTag === filter && styles.filterTextActive
+                ]}
+              >{filter === "All" ? "All" : filter}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
       </View>
     </SafeAreaView>
   )
@@ -68,8 +101,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 24,
     paddingHorizontal: 16,
-    marginBottom: 10,
+    marginBottom: 30,
     height: 48,
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+      },
+      android: {
+        elevation: 5,
+      },
+    })
   },
   searchIcon: {
     marginRight: 8,
@@ -82,6 +126,30 @@ const styles = StyleSheet.create({
     marginLeft: 12,
     textAlign: "center",
   },
+  filterContainer: {
+    marginBottom: 30,
+    flexGrow: 0,
+  },
+  filterButton: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+    marginRight: 8,
+    width: 110,
+    height: 40,
+  },
+  filterButtonActive: {
+    backgroundColor: "#B8D4FF",
+  },
+  filterText: {
+    fontSize: 14,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  filterTextActive: {
+    color: "#3C76DD",
+  },
+
 
 
 
