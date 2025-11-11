@@ -1,23 +1,84 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, Platform, Pressable } from "react-native";
+import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, Platform, Pressable, Animated, Modal } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { PlusCircle, Search } from "lucide-react-native";
 import { MaterialIcons } from "@expo/vector-icons"
-import { Tag, Task } from "@/types/task";
+import { Priority, Tag, Task } from "@/types/task";
 import TaskCard from "@/components/task-card";
+import { PRIORITY_LABELS, TAG_COLORS } from "@/constants/tasks";
 
 export default function HomeScreen() {
   const [filterTag, setFilterTag] = useState("All");
   const [showAddModal, setShowAddModal] = useState(false);
-
+  const [modalVisible, setModalVisible] = useState(false);
+  const [slideAnim] = useState(new Animated.Value(1000));
+  const [newTask, setNewTask] = useState({
+    title: "",
+    description: "",
+    tag: "Meeting" as Tag,
+    priority: "None" as Priority,
+    time: new Date().toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    }),
+    date: new Date().toLocaleDateString("en-US", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      weekday: "long",
+    }),
+  });
   const filterButtons: (Tag | "All")[] = [
     "All",
     "Meeting",
     "Review",
     "Marketing",
   ];
+
+
+  const handleSave = () => {
+    closeModal();
+  };
+
+  const openModal = () => {
+    setModalVisible(true);
+    Animated.spring(slideAnim, {
+      toValue: 0,
+      useNativeDriver: true,
+      tension: 50,
+      friction: 8,
+    }).start();
+  };
+
+  const closeModal = () => {
+    Animated.timing(slideAnim, {
+      toValue: 1000,
+      duration: 300,
+      useNativeDriver: true,
+    }).start(() => {
+      setModalVisible(false);
+      setNewTask({
+        title: "",
+        description: "",
+        tag: "Meeting",
+        priority: "None",
+        time: new Date().toLocaleTimeString("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true,
+        }),
+        date: new Date().toLocaleDateString("en-US", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          weekday: "long",
+        }),
+      });
+    });
+  }
 
 
   const tasks: Task[] = [
@@ -88,6 +149,7 @@ export default function HomeScreen() {
             placeholderTextColor="#FFFFFF"
           />
         </LinearGradient>
+
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -111,6 +173,7 @@ export default function HomeScreen() {
             </TouchableOpacity>
           ))}
         </ScrollView>
+
         <ScrollView
           style={styles.taskList}
           showsVerticalScrollIndicator={false}
@@ -119,11 +182,120 @@ export default function HomeScreen() {
             <TaskCard key={task.id} task={task} />
           ))}
         </ScrollView>
+        <Pressable style={styles.addButton} onPress={openModal}>
+          <MaterialIcons name="add-circle" size={38} color="#fff" />
+          <Text style={styles.addButtonText}>Add new task</Text>
+        </Pressable>
       </View>
-      <Pressable style={styles.addButton} onPress={() => setShowAddModal(true)}>
-        <MaterialIcons name="add-circle" size={38} color="#fff" />
-        <Text style={styles.addButtonText}>Add new task</Text>
-      </Pressable>
+
+      <Modal
+        visible={modalVisible}
+        transparent
+        animationType="none"
+        onRequestClose={closeModal}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={closeModal}
+        >
+          <Animated.View
+            style={[
+              styles.modalContent,
+              {
+                transform: [{ translateY: slideAnim }],
+              }
+            ]}
+          >
+            <TouchableOpacity activeOpacity={1}>
+              <View style={styles.modalHandle} />
+              <TextInput
+                placeholder="What do you need to do?"
+                placeholderTextColor="rgba(255, 255, 255, 0.3)"
+                cursorColor="white"
+                style={styles.inputTitle}
+                multiline
+              />
+              <View style={styles.divider} />
+              <TextInput
+                placeholder="Write here more details.."
+                placeholderTextColor="rgba(255, 255, 255, 0.3)"
+                cursorColor="white"
+                style={styles.inputDetails}
+                multiline
+              />
+              <View style={styles.divider} />
+
+              <View style={styles.tagContainer}>
+                {(["Meeting", "Review", "Marketing", "Design project"] as Tag[]).map(
+                  (tag) => (
+                    <TouchableOpacity
+                      key={tag}
+                      style={[
+                        styles.tagButton,
+                        { backgroundColor: TAG_COLORS[tag], },
+                        newTask.tag === tag && {
+                          borderColor: "rgba(255, 255, 255, 0.7)",
+                          borderWidth: 1.5,
+                        },
+                      ]}
+                      onPress={() => setNewTask({ ...newTask, tag })}
+                    >
+                      <Text
+                        style={[
+                          styles.tagText,
+                          newTask.tag === tag && styles.tagTextActive,
+                        ]}
+                      >
+                        {tag}
+                      </Text>
+                    </TouchableOpacity>
+                  )
+                )}
+              </View>
+
+              <View style={styles.divider} />
+
+              <View style={styles.prioritySection}>
+                <Text style={styles.priorityTitle}>Priority</Text>
+                <View style={styles.priorityContainer}>
+                  {(["High", "Medium", "Low", "None"] as Priority[]).map(
+                    (priority) => (
+                      <TouchableOpacity
+                        key={priority}
+                        style={styles.priorityButton}
+                        onPress={() => setNewTask({ ...newTask, priority })}
+                      >
+                        <View
+                          style={[
+                            styles.priorityRadio,
+                            newTask.priority === priority &&
+                            styles.priorityRadioActive,
+                          ]}
+                        >
+                          {newTask.priority === priority && (
+                            <View style={styles.priorityRadioInner} />
+                          )}
+                        </View>
+                        <Text style={styles.priorityLabel}>
+                          {PRIORITY_LABELS[priority]}
+                        </Text>
+                      </TouchableOpacity>
+                    )
+                  )}
+                </View>
+              </View>
+              <View style={styles.divider} />
+
+              <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
+                <Text style={styles.saveButtonText}>Save</Text>
+              </TouchableOpacity>
+            </TouchableOpacity>
+
+          </Animated.View>
+        </TouchableOpacity>
+
+      </Modal>
     </SafeAreaView>
   )
 }
@@ -227,5 +399,122 @@ const styles = StyleSheet.create({
     color: "white",
     fontSize: 18,
     fontWeight: "500",
+  },
+  modalOverlay: {
+    flex: 1,
+    // backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "flex-end",
+  },
+  modalContent: {
+    backgroundColor: "#236EFF",
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
+    paddingVertical: 20,
+    minHeight: "75%",
+  },
+  modalHandle: {
+    width: 30,
+    height: 4,
+    backgroundColor: "white",
+    borderRadius: 3,
+    alignSelf: "center",
+    marginBottom: 24,
+  },
+  inputTitle: {
+    color: "white",
+    fontSize: 28,
+    paddingVertical: 16,
+    paddingHorizontal: 32,
+  },
+  inputDetails: {
+    color: "rgba(255, 255, 255, 0.7)",
+    fontSize: 18,
+    paddingTop: 12,
+    paddingHorizontal: 24,
+    paddingBottom: 50,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+  },
+  tagContainer: {
+    paddingHorizontal: 24,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 16,
+    marginBottom: 24,
+    paddingBottom: 24,
+    paddingTop: 34,
+  },
+  tagButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.2)",
+  },
+  tagText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "00000",
+  },
+  tagTextActive: {
+    color: "#1a1a1a",
+  },
+  prioritySection: {
+    paddingHorizontal: 24,
+    paddingVertical: 34
+  },
+  priorityTitle: {
+    fontSize: 16,
+    fontWeight: "400",
+    color: "#fff",
+    marginBottom: 12,
+  },
+  priorityContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 16,
+  },
+  priorityButton: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  priorityRadio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: "#fff",
+    marginRight: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  priorityRadioActive: {
+    borderColor: "#fff",
+  },
+  priorityRadioInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: "#fff",
+  },
+  priorityLabel: {
+    fontSize: 14,
+    color: "#fff",
+  },
+  saveButton: {
+    backgroundColor: "#fff",
+    borderRadius: 10,
+    paddingVertical: 16,
+    marginRight: 24,
+    marginTop: 24,
+    width: 100,
+    alignSelf: "flex-end",
+  },
+  saveButtonText: {
+    fontSize: 18,
+    fontWeight: "500",
+    color: "#000",
+    textAlign: "center"
   },
 })
