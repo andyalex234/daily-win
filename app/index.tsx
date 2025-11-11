@@ -1,17 +1,21 @@
-import React, { useState } from "react";
-import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, Platform, Pressable, Animated, Modal } from "react-native";
-import { StatusBar } from "expo-status-bar";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
-import { PlusCircle, Search } from "lucide-react-native";
-import { MaterialIcons } from "@expo/vector-icons"
-import { Priority, Tag, Task } from "@/types/task";
 import TaskCard from "@/components/task-card";
 import { PRIORITY_LABELS, TAG_COLORS } from "@/constants/tasks";
+import { taskFromBackend } from "@/lib/api/converters";
+import { createTask, getTasks } from "@/lib/api/tasks";
+import { Priority, Tag, Task } from "@/types/task";
+import { MaterialIcons } from "@expo/vector-icons";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LinearGradient } from "expo-linear-gradient";
+import { StatusBar } from "expo-status-bar";
+import { Search } from "lucide-react-native";
+import React, { useMemo, useState } from "react";
+import { ActivityIndicator, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function HomeScreen() {
-  const [filterTag, setFilterTag] = useState("All");
-  const [showAddModal, setShowAddModal] = useState(false);
+  const queryClient = useQueryClient();
+  const [filterTag, setFilterTag] = useState<Tag | "All">("All");
+  const [searchQuery, setSearchQuery] = useState("");
   const [modalVisible, setModalVisible] = useState(false);
   const [slideAnim] = useState(new Animated.Value(1000));
   const [newTask, setNewTask] = useState({
@@ -36,11 +40,45 @@ export default function HomeScreen() {
     "Meeting",
     "Review",
     "Marketing",
+    "Design project",
   ];
 
+  const todayDate = useMemo(() => {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }, []);
+
+
+  const { data: tasksData, isLoading, error } = useQuery({
+    queryKey: ["tasks", { search: searchQuery, tag: filterTag, date: todayDate }],
+    queryFn: () =>
+      getTasks({
+        search: searchQuery || undefined,
+        tag: filterTag !== "All" ? filterTag : undefined,
+        date: todayDate,
+        limit: 100, 
+      }),
+  });
+
+  const createTaskMutation = useMutation({
+    mutationFn: createTask,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      closeModal();
+    },
+    onError: (error) => {
+      console.error("Failed to create task:", error);
+    },
+  });
 
   const handleSave = () => {
-    closeModal();
+    if (!newTask.title.trim()) {
+      return;
+    }
+    createTaskMutation.mutate(newTask);
   };
 
   const openModal = () => {
@@ -78,47 +116,12 @@ export default function HomeScreen() {
         }),
       });
     });
-  }
+  };
 
-
-  const tasks: Task[] = [
-    {
-      id: "1",
-      title: "Project daily stand-up",
-      description: "At the conference center",
-      tag: "Meeting",
-      priority: "None",
-      time: "9:00 am",
-      date: "18 Jun 2019, Tuesday",
-    },
-    {
-      id: "2",
-      title: "Internal new UI style",
-      description: "Remember to bring presents",
-      tag: "Design project",
-      priority: "Medium",
-      time: "11:00 am",
-      date: "18 Jun 2019, Tuesday",
-    },
-    {
-      id: "3",
-      title: "Weekly Review",
-      description: "Wanda Square E5",
-      tag: "Review",
-      priority: "High",
-      time: "3:00 pm",
-      date: "18 Jun 2019, Tuesday",
-    },
-    {
-      id: "4",
-      title: "Interview",
-      description: "Remember to bring laptop",
-      tag: "Meeting",
-      priority: "Low",
-      time: "4:00 pm",
-      date: "18 Jun 2019, Tuesday",
-    },
-  ];
+  const tasks: Task[] = useMemo(() => {
+    if (!tasksData?.tasks) return [];
+    return tasksData.tasks.map(taskFromBackend);
+  }, [tasksData]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -147,6 +150,8 @@ export default function HomeScreen() {
             placeholder="Search"
             cursorColor="white"
             placeholderTextColor="#FFFFFF"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
           />
         </LinearGradient>
 
@@ -178,9 +183,23 @@ export default function HomeScreen() {
           style={styles.taskList}
           showsVerticalScrollIndicator={false}
         >
-          {tasks.map((task) => (
-            <TaskCard key={task.id} task={task} />
-          ))}
+          {isLoading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color="#236EFF" />
+            </View>
+          ) : error ? (
+            <View style={styles.errorContainer}>
+              <Text style={styles.errorText}>
+                Failed to load tasks. Please check your connection.
+              </Text>
+            </View>
+          ) : tasks.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>No tasks found</Text>
+            </View>
+          ) : (
+            tasks.map((task) => <TaskCard key={task.id} task={task} />)
+          )}
         </ScrollView>
         <Pressable style={styles.addButton} onPress={openModal}>
           <MaterialIcons name="add-circle" size={38} color="#fff" />
@@ -215,6 +234,8 @@ export default function HomeScreen() {
                 cursorColor="white"
                 style={styles.inputTitle}
                 multiline
+                value={newTask.title}
+                onChangeText={(text) => setNewTask({ ...newTask, title: text })}
               />
               <View style={styles.divider} />
               <TextInput
@@ -223,6 +244,8 @@ export default function HomeScreen() {
                 cursorColor="white"
                 style={styles.inputDetails}
                 multiline
+                value={newTask.description}
+                onChangeText={(text) => setNewTask({ ...newTask, description: text })}
               />
               <View style={styles.divider} />
 
@@ -287,8 +310,19 @@ export default function HomeScreen() {
               </View>
               <View style={styles.divider} />
 
-              <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-                <Text style={styles.saveButtonText}>Save</Text>
+              <TouchableOpacity
+                style={[
+                  styles.saveButton,
+                  createTaskMutation.isPending && styles.saveButtonDisabled,
+                ]}
+                onPress={handleSave}
+                disabled={createTaskMutation.isPending}
+              >
+                {createTaskMutation.isPending ? (
+                  <ActivityIndicator size="small" color="#000" />
+                ) : (
+                  <Text style={styles.saveButtonText}>Save</Text>
+                )}
               </TouchableOpacity>
             </TouchableOpacity>
 
@@ -516,5 +550,37 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: "#000",
     textAlign: "center"
+  },
+  saveButtonDisabled: {
+    opacity: 0.6,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingVertical: 40,
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingVertical: 40,
+    paddingHorizontal: 20,
+  },
+  errorText: {
+    fontSize: 16,
+    color: "#FF8989",
+    textAlign: "center",
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingVertical: 40,
+  },
+  emptyText: {
+    fontSize: 16,
+    color: "#C1C6CB",
+    textAlign: "center",
   },
 })
