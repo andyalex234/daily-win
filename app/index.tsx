@@ -1,19 +1,62 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, Platform } from "react-native";
+import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, Platform, Pressable } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import { Search } from "lucide-react-native";
-import { Tag } from "@/types/task";
+import { PlusCircle, Search } from "lucide-react-native";
+import { MaterialIcons } from "@expo/vector-icons"
+import { Tag, Task } from "@/types/task";
+import TaskCard from "@/components/task-card";
 
 export default function HomeScreen() {
   const [filterTag, setFilterTag] = useState("All");
+  const [showAddModal, setShowAddModal] = useState(false);
 
   const filterButtons: (Tag | "All")[] = [
     "All",
     "Meeting",
     "Review",
     "Marketing",
+  ];
+
+
+  const tasks: Task[] = [
+    {
+      id: "1",
+      title: "Project daily stand-up",
+      description: "At the conference center",
+      tag: "Meeting",
+      priority: "None",
+      time: "9:00 am",
+      date: "18 Jun 2019, Tuesday",
+    },
+    {
+      id: "2",
+      title: "Internal new UI style",
+      description: "Remember to bring presents",
+      tag: "Design project",
+      priority: "Medium",
+      time: "11:00 am",
+      date: "18 Jun 2019, Tuesday",
+    },
+    {
+      id: "3",
+      title: "Weekly Review",
+      description: "Wanda Square E5",
+      tag: "Review",
+      priority: "High",
+      time: "3:00 pm",
+      date: "18 Jun 2019, Tuesday",
+    },
+    {
+      id: "4",
+      title: "Interview",
+      description: "Remember to bring laptop",
+      tag: "Meeting",
+      priority: "Low",
+      time: "4:00 pm",
+      date: "18 Jun 2019, Tuesday",
+    },
   ];
 
   return (
@@ -32,7 +75,7 @@ export default function HomeScreen() {
           </Text>
         </View>
         <LinearGradient
-          colors={["#64B5F6", "#1E88E5"]}
+          colors={["#64B5F6", "#236EFF"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={styles.searchContainer}
@@ -68,7 +111,19 @@ export default function HomeScreen() {
             </TouchableOpacity>
           ))}
         </ScrollView>
+        <ScrollView
+          style={styles.taskList}
+          showsVerticalScrollIndicator={false}
+        >
+          {tasks.map((task) => (
+            <TaskCard key={task.id} task={task} />
+          ))}
+        </ScrollView>
       </View>
+      <Pressable style={styles.addButton} onPress={() => setShowAddModal(true)}>
+        <MaterialIcons name="add-circle" size={38} color="#fff" />
+        <Text style={styles.addButtonText}>Add new task</Text>
+      </Pressable>
     </SafeAreaView>
   )
 }
@@ -83,8 +138,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   header: {
-    marginTop: 16,
-    marginBottom: 20,
+    marginTop: 50,
+    marginBottom: 30,
   },
   headerTitle: {
     fontSize: 36,
@@ -102,7 +157,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     paddingHorizontal: 16,
     marginBottom: 30,
-    height: 48,
+    height: 44,
     ...Platform.select({
       ios: {
         shadowColor: "#000",
@@ -149,8 +204,28 @@ const styles = StyleSheet.create({
   filterTextActive: {
     color: "#3C76DD",
   },
-
-
-
-
+  taskList: {
+    flex: 1,
+  },
+  addButton: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: "#236EFF",
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
+    // borderRadius: 34,
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  addButtonText: {
+    color: "white",
+    fontSize: 18,
+    fontWeight: "500",
+  },
 })
