@@ -1,20 +1,20 @@
-import { Tag, Priority } from "@/types/task";
+import { Priority, Tag } from "@/types/task";
 import {
+  dateToBackend,
+  priorityToBackend,
+  tagToBackend,
+  timeToBackend,
+} from "./converters";
+import {
+  BackendTask,
   CreateTaskRequest,
   GetTasksParams,
   GetTasksResponse,
-  BackendTask,
 } from "./types";
-import {
-  tagToBackend,
-  priorityToBackend,
-  timeToBackend,
-  dateToBackend,
-} from "./converters";
 
-const API_BASE_URL = "http://localhost:4000/api";
+//const API_BASE_URL = "http://localhost:4000/api";
+const API_BASE_URL = "http://172.18.147.63:4000/api";
 
-// Create a new task
 export async function createTask(
   task: {
     title: string;
@@ -50,7 +50,6 @@ export async function createTask(
   return response.json();
 }
 
-// Get tasks with optional filters
 export async function getTasks(
   params: {
     search?: string;
